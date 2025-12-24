@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>FNaH - Five Night's at's History</title>
+    <style>
+        body { margin: 0; overflow: hidden; font-family: 'Courier New', Courier, monospace; background: #000; color: white; user-select: none; }
+        .screen { position: absolute; width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 10; transition: 0.8s; }
+        #menu-inicial { background: radial-gradient(circle, #220000 0%, #000 100%); }
+        h1 { font-size: 2.5rem; text-shadow: 3px 3px #550000; margin-bottom: 30px; text-align: center; color: #ff0000; }
+        button { background: rgba(255, 255, 255, 0.05); color: white; border: 1px solid #444; padding: 15px; margin: 5px; font-size: 1rem; width: 220px; }
+        #celular-contato { background: #050505; display: none; }
+        .chat-box { width: 85%; max-width: 400px; height: 450px; border: 10px solid #222; border-radius: 20px; padding: 15px; overflow-y: auto; background: #111; display: flex; flex-direction: column; }
+        .msg { margin-bottom: 12px; padding: 8px; border-radius: 5px; max-width: 80%; font-size: 0.9rem; animation: fadeIn 0.4s forwards; }
+        .msg-voce { align-self: flex-end; background: #004400; }
+        .msg-dono { align-self: flex-start; background: #222; }
+        #objetivo { position: absolute; top: 20px; right: 20px; background: rgba(0,0,0,0.7); border: 2px solid #ff0000; padding: 10px; font-size: 0.8rem; display: none; z-index: 15; }
+        #fala-interna { position: absolute; bottom: 120px; width: 100%; text-align: center; font-style: italic; color: #aaa; display: none; z-index: 15; text-shadow: 2px 2px #000; padding: 0 20px; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+        #fade-preto { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: black; z-index: 100; pointer-events: none; opacity: 0; transition: opacity 1.5s; }
+    </style>
+</head>
+<body onclick="iniciarAudio()">
+
+    <div id="fade-preto"></div>
+
+    <div id="menu-inicial" class="screen">
+        <h1>FNaH<br><small style="font-size: 0.7rem; color: #aaa;">Five Night's at's History</small></h1>
+        <button onclick="iniciarDialogo()">Novo Jogo</button>
+        <button onclick="alert('Dica: Pegue a chave no chão e vá para a porta.')">Ajuda</button>
+    </div>
+
+    <div id="celular-contato" class="screen">
+        <div class="chat-box" id="chat"></div>
+        <button id="btn-começar" style="display:none; margin-top:20px;" onclick="carregarMundo3D()">Entrar na Propriedade</button>
+    </div>
+
+    <div id="transicao" class="screen" style="display:none; background: #000; z-index: 50;"><h2 style="letter-spacing: 10px; color: red;">FNaH</h2></div>
+    
+    <div id="objetivo">OBJETIVO:<br>Pegue a Chave</div>
+    <div id="fala-interna"></div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+    <script>
+        let scene, camera, renderer, audioCtx, chave, portaFachada, portaInterna;
+        let moveForward = false;
+        let pitch = 0, yaw = 0;
+        let temChave = false, noSalao = false;
+        const LIMITE = 45;
+
+        function iniciarAudio() { if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)(); }
+        
+        function tocarSomNotificacao() {
+            if(!audioCtx) return;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.frequency.setValueAtTime(800, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.2);
+            osc.connect(gain); gain.connect(audioCtx.destination);
+            osc.start(); osc.stop(audioCtx.currentTime + 0.2);
+        }
+
+        const dialogo = [
+            { s: "v", t: "Olá, é o Dono da Pizzaria??" },
+            { s: "d", t: "Ah sim, mas provavelmente você não estará classificado." },
+            { s: "v", t: "POR FAVOR EU PRECISO MUITO DO EMPREGO!" },
+            { s: "d", t: "Hum... Quantos anos você tem e qual o motivo?" },
+            { s: "v", t: "Tenho 27 anos, preciso de dinheiro e achar meu pai..." },
+            { s: "d", t: "Qual o seu nome?" },
+            { s: "v", t: "Meu nome é Michael Afaton." },
+            { s: "d", t: "Michael Afaton??...." },
+            { s: "m", t: "Sim, há algum problema??" },
+            { s: "d", t: "N-Não... você começa hoje." }
+        ];
+
+        function iniciarDialogo() {
+            document.getElementById('menu-inicial').style.display = 'none';
+            document.getElementById('celular-contato').style.display = 'flex';
+            let i = 0;
+            const intv = setInterval(() => {
+                if (i < dialogo.length) {
+                    const msgDiv = document.createElement('div');
+                    msgDiv.className = `msg ${dialogo[i].s === 'd' ? 'msg-dono' : 'msg-voce'}`;
+                    msgDiv.innerText = dialogo[i].t;
+                    document.getElementById('chat').appendChild(msgDiv);
+                    document.getElementById('chat').scrollTop = 9999;
+                    tocarSomNotificacao();
+                    i++;
+                } else { clearInterval(intv); document.getElementById('btn-começar').style.display = 'block'; }
+            }, 1500);
+        }
+
+        function carregarMundo3D() {
+            document.getElementById('celular-contato').style.display = 'none';
+            document.getElementById('transicao').style.display = 'flex';
+            setTimeout(() => { document.getElementById('transicao').style.display = 'none'; init3D(); }, 2000);
+        }
+
+        function init3D() {
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x020202);
+            scene.fog = new THREE.Fog(0x000000, 1, 40);
+
+            camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            document.body.appendChild(renderer.domElement);
+
+            scene.add(new THREE.GridHelper(100, 40, 0x440000, 0x111111));
+            
+            const light = new THREE.PointLight(0xff0000, 1.5, 20);
+            light.position.set(0, 5, -12);
+            scene.add(light);
+
+            const paredeGeo = new THREE.BoxGeometry(20, 10, 1);
+            const paredeMat = new THREE.MeshBasicMaterial({ color: 0x151515 });
+            const parede = new THREE.Mesh(paredeGeo, paredeMat);
+            parede.position.set(0, 5, -15);
+            scene.add(parede);
+
+            const portaGeo = new THREE.BoxGeometry(3, 5, 0.2);
+            const portaMat = new THREE.MeshBasicMaterial({ color: 0x331a00 });
+            portaFachada = new THREE.Mesh(portaGeo, portaMat);
+            portaFachada.position.set(0, 2.5, -14.4);
+            scene.add(portaFachada);
+
+            const letreiroGeo = new THREE.BoxGeometry(9, 1.2, 0.5);
+            const letreiroMat = new THREE.MeshBasicMaterial({ color: 0xaa0000 });
+            const letreiro = new THREE.Mesh(letreiroGeo, letreiroMat);
+            letreiro.position.set(0, 8, -14.4);
+            scene.add(letreiro);
+
+            const chaveGeo = new THREE.TorusGeometry(0.2, 0.05, 16, 32);
+            const chaveMat = new THREE.MeshBasicMaterial({ color: 0xffff00 });
+            chave = new THREE.Mesh(chaveGeo, chaveMat);
+            chave.position.set(-6, 0.5, -4);
+            scene.add(chave);
+
+            camera.position.set(0, 1.6, 5);
+            camera.rotation.order = "YXZ";
+
+            configControles();
+            document.getElementById('fala-interna').style.display = "block";
+            document.getElementById('fala-interna').innerText = "Michael: Ok... aqui era a pizzaria do meu pai.";
+            setTimeout(() => { document.getElementById('fala-interna').innerText = "A entrada está logo ali."; document.getElementById('objetivo').style.display = "block"; }, 3000);
+            animate();
+        }
+
+        function criarPalco() {
+            // Base do Palco
+            const baseGeo = new THREE.BoxGeometry(12, 1.5, 8);
+            const baseMat = new THREE.MeshBasicMaterial({ color: 0x1a0d00 });
+            const basePalco = new THREE.Mesh(baseGeo, baseMat);
+            basePalco.position.set(25, 0.75, 0); // À direita do jogador (que entra pelo Z=35)
+            scene.add(basePalco);
+
+            // Parede de fundo do palco
+            const fundoGeo = new THREE.BoxGeometry(1, 10, 8);
+            const fundoMat = new THREE.MeshBasicMaterial({ color: 0x050505 });
+            const fundoPalco = new THREE.Mesh(fundoGeo, fundoMat);
+            fundoPalco.position.set(30.5, 5, 0);
+            scene.add(fundoPalco);
+
+            // Luz do Palco (Vermelha sinistra)
+            const luzPalco = new THREE.PointLight(0xff0000, 2, 15);
+            luzPalco.position.set(25, 6, 0);
+            scene.add(luzPalco);
+        }
+
+        function entrarNoSalao() {
+            if(noSalao) return;
+            noSalao = true;
+            document.getElementById('fade-preto').style.opacity = 1;
+            
+            setTimeout(() => {
+                while(scene.children.length > 0){ scene.remove(scene.children[0]); }
+                scene.background = new THREE.Color(0x040404);
+                scene.fog = new THREE.Fog(0x000000, 1, 60);
+                
+                const salaGeo = new THREE.BoxGeometry(80, 20, 80);
+                const salaMat = new THREE.MeshBasicMaterial({ color: 0x080808, side: THREE.BackSide });
+                scene.add(new THREE.Mesh(salaGeo, salaMat));
+
+                // PORTA ATRÁS
+                portaInterna = new THREE.Mesh(new THREE.BoxGeometry(3, 5, 0.5), new THREE.MeshBasicMaterial({ color: 0x221100 }));
+                portaInterna.position.set(0, 2.5, 39.5);
+                scene.add(portaInterna);
+
+                criarPalco();
+
+                camera.position.set(0, 1.6, 35);
+                camera.lookAt(0, 1.6, 0);
+                
+                document.getElementById('fade-preto').style.opacity = 0;
+                
+                setTimeout(() => {
+                    const fala = document.getElementById('fala-interna');
+                    fala.innerText = "Michael: Isso é maior do que eu me lembrava... O palco continua ali.";
+                    setTimeout(() => {
+                        fala.innerText = "Michael: Droga, a Porta emperrou terei que ficar aqui por mais tempo.";
+                        document.getElementById('objetivo').innerText = "OBJETIVO:\nExplore o Salão";
+                    }, 4000);
+                }, 1000);
+            }, 1500);
+        }
+
+        function configControles() {
+            let tx, ty;
+            window.addEventListener('touchstart', (e) => { 
+                if (e.touches[0].pageX < window.innerWidth/2) moveForward = true; 
+                tx = e.touches[0].pageX; ty = e.touches[0].pageY; 
+            });
+            window.addEventListener('touchmove', (e) => {
+                if (e.touches[0].pageX > window.innerWidth/2) {
+                    yaw -= (e.touches[0].pageX - tx) * 0.006;
+                    pitch = Math.max(-1.3, Math.min(1.3, pitch - (e.touches[0].pageY - ty) * 0.006));
+                    camera.rotation.set(pitch, yaw, 0);
+                    tx = e.touches[0].pageX; ty = e.touches[0].pageY;
+                }
+            });
+            window.addEventListener('touchend', () => moveForward = false);
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            if (moveForward) {
+                let ox = camera.position.x, oz = camera.position.z;
+                camera.translateZ(-0.13);
+                let limiteAtual = noSalao ? 39 : LIMITE;
+                if (Math.abs(camera.position.x) > limiteAtual || Math.abs(camera.position.z) > limiteAtual) {
+                    camera.position.set(ox, 1.6, oz);
+                }
+                if(!noSalao && camera.position.z < -13.5) camera.position.z = -13.5;
+            }
+            if(chave) {
+                chave.rotation.y += 0.05;
+                if(camera.position.distanceTo(chave.position) < 1.5) {
+                    scene.remove(chave); chave = null; temChave = true;
+                    document.getElementById('objetivo').innerText = "OBJETIVO:\nEntre na Pizzaria";
+                }
+            }
+            if(!noSalao && temChave && camera.position.distanceTo(portaFachada.position) < 2) entrarNoSalao();
+            renderer.render(scene, camera);
+        }
+    </script>
+</body>
+</html>
